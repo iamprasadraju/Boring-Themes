@@ -3,7 +3,7 @@
 
   <h1>Boring Themes</h1>
 
-  <p>Craft one canonical color palette and preview it live across <strong>Helix</strong>, <strong>Zed</strong>, and <strong>Vim</strong>.</p>
+  <p>Build your own theme and use it across your favourite editors. <strong>Helix</strong>, <strong>Zed</strong>, and <strong>Vim</strong>.</p>
 
   <p>
     <a href="https://github.com/iamprasadraju/Boring-Themes/actions/workflows/deploy.yml">
