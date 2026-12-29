@@ -13,6 +13,13 @@ import {
   type EditorId,
 } from '../../core/schema';
 import { SAMPLES, type SampleId } from '../../samples/codeSamples';
+import {
+  applyCursor,
+  cursorFromOffset,
+  defaultCursorOffset,
+  sampleSource,
+  tokenizeSource,
+} from '../../samples/tokenize';
 import { HelixPreview } from './HelixPreview';
 import { VimPreview } from './VimPreview';
 import { ZedPreview } from './ZedPreview';
@@ -25,6 +32,8 @@ interface PreviewPaneProps {
   mode: PreviewMode;
   sampleId: SampleId;
   sampleVersion?: number;
+  customSource: string | null;
+  onCustomSourceChange: (source: string) => void;
   selectedId: string;
   inspectMode: boolean;
   showPopups: boolean;
@@ -300,6 +309,8 @@ export function PreviewPane({
   mode,
   sampleId,
   sampleVersion = 0,
+  customSource,
+  onCustomSourceChange,
   selectedId,
   inspectMode,
   showPopups,
@@ -311,9 +322,51 @@ export function PreviewPane({
   const [inspectCard, setInspectCard] = useState<InspectCardState | null>(null);
   const [inspectHover, setInspectHover] = useState<InspectHoverState | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const sample = SAMPLES.find((s) => s.id === sampleId) ?? SAMPLES[0];
+  const baseSample = SAMPLES.find((s) => s.id === sampleId) ?? SAMPLES[0];
+  const initialCursorOffset = useMemo(() => defaultCursorOffset(baseSample), [baseSample]);
+  const [cursorOffset, setCursorOffset] = useState(initialCursorOffset);
+  const defaultSource = useMemo(() => sampleSource(baseSample), [baseSample]);
+  const source = customSource ?? defaultSource;
+  const cursor = useMemo(
+    () => cursorFromOffset(source, cursorOffset),
+    [source, cursorOffset],
+  );
+  const tokenizedLines = useMemo(() => {
+    const lines = tokenizeSource(baseSample.id, source);
+    if (customSource !== null) return lines;
+    return lines.map((line, index) => {
+      const base = baseSample.lines[index];
+      if (!base) return line;
+      return {
+        ...line,
+        ...(base.diff ? { diff: base.diff } : {}),
+        ...(base.diagSign ? { diagSign: base.diagSign } : {}),
+      };
+    });
+  }, [baseSample, customSource, source]);
+  const sample = useMemo(
+    () => ({ ...baseSample, lines: applyCursor(tokenizedLines, cursor) }),
+    [baseSample, tokenizedLines, cursor],
+  );
+  const prevCustomRef = useRef(customSource);
+
+  const handleSourceChange = (nextSource: string, nextCursor: number) => {
+    setCursorOffset(nextCursor);
+    onCustomSourceChange(nextSource);
+  };
 
   const childInspect = inspectMode ? onInspect : () => {};
+
+  useEffect(() => {
+    setCursorOffset(initialCursorOffset);
+  }, [sampleId, initialCursorOffset]);
+
+  useEffect(() => {
+    if (prevCustomRef.current !== null && customSource === null) {
+      setCursorOffset(initialCursorOffset);
+    }
+    prevCustomRef.current = customSource;
+  }, [customSource, initialCursorOffset]);
 
   useEffect(() => {
     if (!inspectMode || mode === 'output') {
@@ -439,6 +492,12 @@ export function PreviewPane({
               theme={theme}
               sample={sample}
               sampleVersion={sampleVersion}
+              customSource={customSource}
+              source={source}
+              cursor={cursor}
+              cursorOffset={cursorOffset}
+              onSourceChange={handleSourceChange}
+              onCursorChange={setCursorOffset}
               selectedId={selectedId}
               showPopups={showPopups}
               showDiagnostics={showDiagnostics}
@@ -455,6 +514,11 @@ export function PreviewPane({
           <HelixPreview
             theme={theme}
             sample={sample}
+            source={source}
+            cursor={cursor}
+            cursorOffset={cursorOffset}
+            onSourceChange={handleSourceChange}
+            onCursorChange={setCursorOffset}
             selectedId={selectedId}
             showPopups={showPopups}
             showDiagnostics={showDiagnostics}
@@ -470,6 +534,11 @@ export function PreviewPane({
           <VimPreview
             theme={theme}
             sample={sample}
+            source={source}
+            cursor={cursor}
+            cursorOffset={cursorOffset}
+            onSourceChange={handleSourceChange}
+            onCursorChange={setCursorOffset}
             selectedId={selectedId}
             showPopups={showPopups}
             showDiagnostics={showDiagnostics}
@@ -486,6 +555,11 @@ export function PreviewPane({
             <HelixPreview
               theme={theme}
               sample={sample}
+              source={source}
+              cursor={cursor}
+              cursorOffset={cursorOffset}
+              onSourceChange={handleSourceChange}
+              onCursorChange={setCursorOffset}
               selectedId={selectedId}
               showPopups={showPopups}
               showDiagnostics={showDiagnostics}
@@ -500,6 +574,12 @@ export function PreviewPane({
               theme={theme}
               sample={sample}
               sampleVersion={sampleVersion}
+              customSource={customSource}
+              source={source}
+              cursor={cursor}
+              cursorOffset={cursorOffset}
+              onSourceChange={handleSourceChange}
+              onCursorChange={setCursorOffset}
               selectedId={selectedId}
               showPopups={showPopups}
               showDiagnostics={showDiagnostics}
@@ -513,6 +593,11 @@ export function PreviewPane({
             <VimPreview
               theme={theme}
               sample={sample}
+              source={source}
+              cursor={cursor}
+              cursorOffset={cursorOffset}
+              onSourceChange={handleSourceChange}
+              onCursorChange={setCursorOffset}
               selectedId={selectedId}
               showPopups={showPopups}
               showDiagnostics={showDiagnostics}

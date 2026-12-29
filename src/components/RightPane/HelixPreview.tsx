@@ -1,12 +1,19 @@
 import { useState } from 'react';
 import { resolveToken, slugify, type CanonicalTheme } from '../../core/schema';
 import type { CodeSample } from '../../samples/codeSamples';
+import type { CursorPosition } from '../../samples/tokenize';
 import { getEditorColor, renderSpan } from './CodeTokens';
+import { InPlaceEditor } from './InPlaceEditor';
 import { TerminalWindow } from './TerminalWindow';
 
 interface HelixPreviewProps {
   theme: CanonicalTheme;
   sample: CodeSample;
+  source: string;
+  cursor: CursorPosition;
+  cursorOffset: number;
+  onSourceChange: (source: string, cursorOffset: number) => void;
+  onCursorChange: (cursorOffset: number) => void;
   selectedId: string;
   showPopups: boolean;
   showDiagnostics: boolean;
@@ -21,6 +28,11 @@ type HxMode = 'normal' | 'insert' | 'select';
 export function HelixPreview({
   theme,
   sample,
+  source,
+  cursor,
+  cursorOffset,
+  onSourceChange,
+  onCursorChange,
   selectedId,
   showPopups,
   showDiagnostics,
@@ -130,17 +142,23 @@ export function HelixPreview({
       </div>
 
       {/* Main Editor Canvas */}
-      <div
-        data-inspect="bg.base"
-        onClick={pick('bg.base')}
-        style={{
-          position: 'relative',
-          flex: 1,
-          minHeight: 0,
-          overflow: 'auto',
-          background: c('bg.base'),
-          padding: '2px 0',
-        }}
+      <InPlaceEditor
+        variant="helix"
+        compact={compact}
+        source={source}
+        cursorOffset={cursorOffset}
+        sampleId={sample.id}
+        ariaLabel={`${sample.label} code editor`}
+        inspectMode={inspectMode}
+        inspectId="bg.base"
+        onChange={onSourceChange}
+        onCursorChange={onCursorChange}
+        highlightPadding="2px 0"
+        inputPadding={`2px 16px 2px ${gutterWidth}px`}
+        fontSize={compact ? 11 : 12.2}
+        lineHeight={compact ? 16.06 : 17.812}
+        selectionColor={bg('bg.selection')}
+        style={{ background: c('bg.base') }}
       >
         {/* ui.virtual.ruler at column 80 */}
         <div
@@ -173,6 +191,7 @@ export function HelixPreview({
           return (
             <div
               key={line.num}
+              className="inplace-code-row"
               data-inspect={isActive ? 'bg.cursorLine' : undefined}
               onClick={isActive ? pick('bg.cursorLine') : undefined}
               style={{
@@ -385,7 +404,7 @@ export function HelixPreview({
             </div>
           </div>
         )}
-      </div>
+      </InPlaceEditor>
 
       {/* Authentic Helix statusline (flat terminal row, no CSS border) */}
       <div
@@ -451,7 +470,7 @@ export function HelixPreview({
           </span>
           {!compact && <span style={{ color: c('fg.secondary') }}>1 sel</span>}
           <span style={{ color: c('fg.secondary'), fontVariantNumeric: 'tabular-nums' }}>
-            {cursorLine ?? 1}:17
+            {cursor.line}:{cursor.column + 1}
           </span>
           {!compact && (
             <>

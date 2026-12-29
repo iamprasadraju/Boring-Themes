@@ -10,7 +10,8 @@ import {
   type TokenValue,
 } from '../core/schema';
 import { encodeThemeToHash } from '../core/urlState';
-import type { SampleId } from '../samples/codeSamples';
+import { SAMPLES, type SampleId } from '../samples/codeSamples';
+import { sampleSource } from '../samples/tokenize';
 import { useThemeStore } from '../state/themeStore';
 import { ColorPopover } from './ColorPopover';
 import { ImportDialog, MappingDialog, SaveDialog, type ImportTab } from './Dialogs';
@@ -52,6 +53,8 @@ export function App() {
   const [previewMode, setPreviewMode] = useState<PreviewMode>('zed');
   const [sampleId, setSampleId] = useState<SampleId>('rust');
   const [sampleVersion, setSampleVersion] = useState(0);
+  const [customSources, setCustomSources] = useState<Partial<Record<SampleId, string>>>({});
+  const customSource = customSources[sampleId] ?? null;
   const [showPopups, setShowPopups] = useState(false);
   const [showDiagnostics, setShowDiagnostics] = useState(true);
   const [showWhitespace, setShowWhitespace] = useState(false);
@@ -265,6 +268,34 @@ export function App() {
     if (scope === 'all') setOnlyOverrides(false);
   }, []);
 
+  const handlePreviewModeChange = useCallback((mode: PreviewMode) => {
+    setPreviewMode(mode);
+  }, []);
+
+  const handleCustomSourceChange = useCallback((id: SampleId, source: string) => {
+    const base = SAMPLES.find((sample) => sample.id === id) ?? SAMPLES[0];
+    const helper = sampleSource(base);
+    setCustomSources((prev) => {
+      const next = { ...prev };
+      if (source === helper) delete next[id];
+      else next[id] = source;
+      return next;
+    });
+  }, []);
+
+  const handleResetCustomSource = useCallback(
+    (id: SampleId) => {
+      setCustomSources((prev) => {
+        if (prev[id] === undefined) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      notify('Restored default sample code');
+    },
+    [notify],
+  );
+
   // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -387,12 +418,14 @@ export function App() {
           activePanel={activePanel}
           onPanelChange={setActivePanel}
           previewMode={previewMode}
-          onPreviewModeChange={setPreviewMode}
+          onPreviewModeChange={handlePreviewModeChange}
           sampleId={sampleId}
           onSampleChange={(id) => {
             setSampleId(id);
             setSampleVersion((v) => v + 1);
           }}
+          hasCustomCode={customSource !== null}
+          onResetCustomCode={() => handleResetCustomSource(sampleId)}
           showPopups={showPopups}
           showDiagnostics={showDiagnostics}
           showWhitespace={showWhitespace}
@@ -442,6 +475,8 @@ export function App() {
               mode={previewMode}
               sampleId={sampleId}
               sampleVersion={sampleVersion}
+              customSource={customSource}
+              onCustomSourceChange={(source) => handleCustomSourceChange(sampleId, source)}
               selectedId={selectedId}
               inspectMode={inspectMode}
               showPopups={showPopups}

@@ -31,12 +31,20 @@ import {
 import { resolveToken, type CanonicalTheme } from '../../core/schema';
 import { RUST_SAMPLE, type CodeSample } from '../../samples/codeSamples';
 import { ZED_TS_LINES } from '../../samples/zedShowcase';
+import type { CursorPosition } from '../../samples/tokenize';
 import { renderSpan } from './CodeTokens';
+import { InPlaceEditor } from './InPlaceEditor';
 
 interface ZedPreviewProps {
   theme: CanonicalTheme;
   sample: CodeSample;
   sampleVersion?: number;
+  source: string;
+  cursor: CursorPosition;
+  cursorOffset: number;
+  customSource?: string | null;
+  onSourceChange: (source: string, cursorOffset: number) => void;
+  onCursorChange: (cursorOffset: number) => void;
   selectedId: string;
   showPopups: boolean;
   showDiagnostics: boolean;
@@ -145,6 +153,12 @@ export function ZedPreview({
   theme,
   sample,
   sampleVersion = 0,
+  source,
+  cursor,
+  cursorOffset,
+  customSource = null,
+  onSourceChange,
+  onCursorChange,
   selectedId,
   showPopups,
   showDiagnostics,
@@ -174,6 +188,22 @@ export function ZedPreview({
     setActiveProjectId('theme.rs');
     setCommitted(false);
   }, [sample.id, sampleVersion]);
+
+  const cursorLine = sample.lines.find((line) =>
+    line.spans.some((span) => span.flags?.includes('cursor')),
+  )?.num;
+
+  useEffect(() => {
+    if (cursorLine !== undefined) setActiveLine(cursorLine);
+  }, [cursorLine]);
+
+  const isCustomSource = customSource !== null;
+  useEffect(() => {
+    if (!isCustomSource) return;
+    setTab('catware');
+    setActiveProjectId('theme.rs');
+    setCommitted(false);
+  }, [isCustomSource, customSource, sample.id]);
   const [activeFile, setActiveFile] = useState('coffee.ts');
   const [showProjectPanel, setShowProjectPanel] = useState(true);
   const [showGitPanel, setShowGitPanel] = useState(true);
@@ -281,30 +311,32 @@ export function ZedPreview({
     return <FileCode2 size={12} style={{ color: color ?? 'var(--zv-accent)' }} />;
   };
 
-  const renderCodeLines = () => (
-    <div className="zv-editor" data-inspect="bg.base" onClick={() => inspect('bg.base')}>
-      {showFindBar && !compact && (
-        <div className="zv-find-bar" data-inspect="bg.elevated" onClick={stop}>
-          <Search size={11} style={{ color: 'var(--zv-fg3)' }} />
-          <input
-            aria-label="Find in file"
-            placeholder="Search buffer..."
-            value={searchValue}
-            onChange={(e) => setSearchValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') setShowFindBar(false);
-            }}
-          />
-          {searchValue.trim() && <span className="zv-find-count">1 / 3</span>}
-          <button type="button" className="zv-find-close" aria-label="Close find" onClick={() => setShowFindBar(false)}>
-            <X size={11} />
-          </button>
-        </div>
-      )}
+  const renderCodeLines = () => {
+    const editable = tab === 'catware';
 
+    const findBar = showFindBar && !compact && (
+      <div className="zv-find-bar" data-inspect="bg.elevated" onClick={stop}>
+        <Search size={11} style={{ color: 'var(--zv-fg3)' }} />
+        <input
+          aria-label="Find in file"
+          placeholder="Search buffer..."
+          value={searchValue}
+          onChange={(e) => setSearchValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setShowFindBar(false);
+          }}
+        />
+        {searchValue.trim() && <span className="zv-find-count">1 / 3</span>}
+        <button type="button" className="zv-find-close" aria-label="Close find" onClick={() => setShowFindBar(false)}>
+          <X size={11} />
+        </button>
+      </div>
+    );
+
+    const codeLines = (
       <div className="zv-lines">
         {lines.map((line, rowIndex) => {
-          const isActive = activeLine === line.num;
+          const isActive = tab === 'catware' ? cursor.line === line.num : activeLine === line.num;
           const displayNum = rowIndex + 1;
           const hasGitBar = line.diff === 'add' || line.diff === 'mod' || line.diff === 'del';
           const gitBarToken =
@@ -412,46 +444,88 @@ export function ZedPreview({
           );
         })}
       </div>
+    );
 
-      {/* Subtle Zed overview scrollbar */}
-      <div className="zv-scrollbar" data-inspect="scrollbar.track" aria-hidden="true">
+    const scrollbar = (
+      <div className="zv-scrollbar inplace-passthrough" data-inspect="scrollbar.track" aria-hidden="true">
         <span className="zv-scroll-mark" style={{ top: '22%', background: 'var(--zv-added)' }} />
         <span className="zv-scroll-mark" style={{ top: '44%', background: 'var(--zv-warning)' }} />
         <span className="zv-scroll-mark" style={{ top: '68%', background: 'var(--zv-modified)' }} />
         <span className="zv-scroll-thumb" data-inspect="scrollbar.thumb" />
       </div>
+    );
 
-      {showPopups && (
-        <div
-          className="zv-hover-popup"
-          data-inspect="bg.elevated"
-          onClick={(e) => {
-            e.stopPropagation();
-            inspect('bg.elevated');
-          }}
-        >
-          <div className="zv-popup-sig">
-            <span style={{ color: c('syntax.keyword') }}>interface</span>{' '}
-            <span style={{ color: c('syntax.type') }}>StandupPlan</span>
+    const hoverPopup = showPopups && (
+      <div
+        className="zv-hover-popup inplace-passthrough"
+        data-inspect="bg.elevated"
+        onClick={(e) => {
+          e.stopPropagation();
+          inspect('bg.elevated');
+        }}
+      >
+        <div className="zv-popup-sig">
+          <span style={{ color: c('syntax.keyword') }}>interface</span>{' '}
+          <span style={{ color: c('syntax.type') }}>StandupPlan</span>
+        </div>
+        <div className="zv-popup-body">
+          <div className="zv-popup-row">
+            <span style={{ color: c('syntax.property') }}>owner</span>
+            <span style={{ color: c('syntax.type') }}>string</span>
           </div>
-          <div className="zv-popup-body">
-            <div className="zv-popup-row">
-              <span style={{ color: c('syntax.property') }}>owner</span>
-              <span style={{ color: c('syntax.type') }}>string</span>
-            </div>
-            <div className="zv-popup-row">
-              <span style={{ color: c('syntax.property') }}>attendees</span>
-              <span style={{ color: c('syntax.type') }}>string[]</span>
-            </div>
-            <div className="zv-popup-row">
-              <span style={{ color: c('syntax.property') }}>minutes</span>
-              <span style={{ color: c('syntax.type') }}>number</span>
-            </div>
+          <div className="zv-popup-row">
+            <span style={{ color: c('syntax.property') }}>attendees</span>
+            <span style={{ color: c('syntax.type') }}>string[]</span>
+          </div>
+          <div className="zv-popup-row">
+            <span style={{ color: c('syntax.property') }}>minutes</span>
+            <span style={{ color: c('syntax.type') }}>number</span>
           </div>
         </div>
-      )}
-    </div>
-  );
+      </div>
+    );
+
+    if (editable) {
+      return (
+        <InPlaceEditor
+          variant="zed"
+          compact={compact}
+          className="zv-editor"
+          source={source}
+          cursorOffset={cursorOffset}
+          sampleId={sample.id}
+          ariaLabel={`${sample.label} code editor`}
+          inspectMode={inspectMode}
+          inspectId="bg.base"
+          onChange={onSourceChange}
+          onCursorChange={onCursorChange}
+          highlightPadding="6px 10px 8px 0"
+          inputPadding={`6px 20px 8px ${compact ? 38 : 54}px`}
+          fontSize={compact ? 9.5 : 12}
+          lineHeight={compact ? 15.8 : 20.4}
+          selectionColor={tok('bg.selection').bg ?? tok('bg.selection').color}
+          overlay={
+            <>
+              {findBar}
+              {scrollbar}
+              {hoverPopup}
+            </>
+          }
+        >
+          {codeLines}
+        </InPlaceEditor>
+      );
+    }
+
+    return (
+      <div className="zv-editor zv-editor-readonly" data-inspect="bg.base" onClick={() => inspect('bg.base')}>
+        {findBar}
+        {codeLines}
+        {scrollbar}
+        {hoverPopup}
+      </div>
+    );
+  };
 
   const renderDiff = () => (
     <div className="zv-editor zv-diff" data-inspect="bg.base">
@@ -906,7 +980,7 @@ export function ZedPreview({
           )}
         </div>
         <div className="zv-status-right">
-          <span className="zv-status-item">Ln {activeLine}, Col 4</span>
+          <span className="zv-status-item">Ln {cursor.line}, Col {cursor.column + 1}</span>
           <span className="zv-status-item">Spaces: {indentStep}</span>
           <span className="zv-status-item">UTF-8</span>
           <span className="zv-status-item" data-inspect="fg.accent" style={{ color: 'var(--zv-accent)' }}>

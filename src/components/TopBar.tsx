@@ -7,6 +7,7 @@ import {
   Link2,
   Moon,
   Redo2,
+  RotateCcw,
   Search,
   SquareDashedMousePointer,
   Sun,
@@ -37,6 +38,8 @@ interface TopBarProps {
   onPreviewModeChange: (mode: PreviewMode) => void;
   sampleId: SampleId;
   onSampleChange: (id: SampleId) => void;
+  hasCustomCode: boolean;
+  onResetCustomCode: () => void;
   showPopups: boolean;
   showDiagnostics: boolean;
   showWhitespace: boolean;
@@ -92,6 +95,8 @@ export function TopBar({
   onPreviewModeChange,
   sampleId,
   onSampleChange,
+  hasCustomCode,
+  onResetCustomCode,
   showPopups,
   showDiagnostics,
   showWhitespace,
@@ -317,6 +322,21 @@ export function TopBar({
                 {SAMPLE_SHORT[sample.id]}
               </button>
             ))}
+            {hasCustomCode && (
+              <>
+                <span className="bar-group-sep" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="bar-pill bar-reset-code"
+                  title="Restore default sample code"
+                  aria-label="Reset sample code"
+                  onClick={onResetCustomCode}
+                >
+                  <RotateCcw size={11} aria-hidden="true" />
+                  <span>Reset</span>
+                </button>
+              </>
+            )}
           </div>
 
           <span className="bar-divider" aria-hidden="true" />

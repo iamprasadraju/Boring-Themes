@@ -2,12 +2,19 @@ import { useState } from 'react';
 import { mixColors } from '../../core/color';
 import { slugify, type CanonicalTheme } from '../../core/schema';
 import type { CodeSample } from '../../samples/codeSamples';
+import type { CursorPosition } from '../../samples/tokenize';
 import { getEditorColor, renderSpan } from './CodeTokens';
+import { InPlaceEditor } from './InPlaceEditor';
 import { TerminalWindow } from './TerminalWindow';
 
 interface VimPreviewProps {
   theme: CanonicalTheme;
   sample: CodeSample;
+  source: string;
+  cursor: CursorPosition;
+  cursorOffset: number;
+  onSourceChange: (source: string, cursorOffset: number) => void;
+  onCursorChange: (cursorOffset: number) => void;
   selectedId: string;
   showPopups: boolean;
   showDiagnostics: boolean;
@@ -22,6 +29,11 @@ type VimMode = 'insert' | 'normal' | 'visual';
 export function VimPreview({
   theme,
   sample,
+  source,
+  cursor,
+  cursorOffset,
+  onSourceChange,
+  onCursorChange,
   selectedId,
   showPopups,
   showDiagnostics,
@@ -52,6 +64,7 @@ export function VimPreview({
       : [],
   );
   const lineDigits = Math.max(2, String(sample.lines.length).length);
+  const gutterWidth = compact ? 44 : 34 + lineDigits * 9;
   const fileBase = sample.filename.split('/').pop() ?? sample.filename;
   const activeModeToken =
     vimMode === 'insert' ? 'mode.insert' : vimMode === 'visual' ? 'mode.select' : 'mode.normal';
@@ -124,17 +137,23 @@ export function VimPreview({
             minHeight: 0,
           }}
         >
-          <div
-            data-inspect="bg.base"
-            onClick={pick('bg.base')}
-            style={{
-              position: 'relative',
-              flex: 1,
-              minHeight: 0,
-              overflow: 'auto',
-              background: baseBg,
-              padding: '2px 0 0',
-            }}
+          <InPlaceEditor
+            variant="vim"
+            compact={compact}
+            source={source}
+            cursorOffset={cursorOffset}
+            sampleId={sample.id}
+            ariaLabel={`${sample.label} code editor`}
+            inspectMode={inspectMode}
+            inspectId="bg.base"
+            onChange={onSourceChange}
+            onCursorChange={onCursorChange}
+            highlightPadding="2px 0 0 0"
+            inputPadding={`2px 1ch 0 ${gutterWidth}px`}
+            fontSize={compact ? 11 : 12.2}
+            lineHeight={compact ? 16.06 : 17.812}
+            selectionColor={bg('bg.selection')}
+            style={{ background: baseBg }}
           >
             {/* ColorColumn at column 80 */}
             <div
@@ -165,6 +184,7 @@ export function VimPreview({
               return (
                 <div
                   key={line.num}
+                  className="inplace-code-row"
                   data-inspect={
                     isActive
                       ? 'bg.cursorLine'
@@ -200,7 +220,7 @@ export function VimPreview({
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'flex-end',
-                      width: compact ? 44 : 34 + lineDigits * 9,
+                      width: gutterWidth,
                       paddingRight: '1ch',
                       flexShrink: 0,
                       background: isActive ? c('bg.cursorLine') : c('bg.gutter'),
@@ -367,7 +387,7 @@ export function VimPreview({
                 </div>
               </div>
             )}
-          </div>
+          </InPlaceEditor>
 
           {/* Active StatusLine */}
           <div
@@ -390,7 +410,7 @@ export function VimPreview({
           >
             <span>{sample.filename} [+]</span>
             <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-              {cursorLine ?? 1},17          Top
+              {cursor.line},{cursor.column + 1}          Top
             </span>
           </div>
         </div>

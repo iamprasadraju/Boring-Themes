@@ -553,6 +553,24 @@ input[type='search']::-webkit-search-results-decoration {
   color: var(--shell-fg);
 }
 
+.bar-pill:disabled {
+  cursor: default;
+  opacity: 0.42;
+}
+
+.bar-pill:disabled:hover {
+  background: transparent;
+  color: var(--shell-fg-muted);
+}
+
+.bar-group-sep {
+  flex: 0 0 1px;
+  width: 1px;
+  height: 13px;
+  margin: 0 2px;
+  background: var(--shell-border);
+}
+
 .bar-toggles {
   display: inline-flex;
   flex: 0 0 auto;
@@ -1694,6 +1712,114 @@ input[type='search']::-webkit-search-results-decoration {
   min-width: 0;
   min-height: 0;
   overflow: auto;
+}
+
+.inplace-surface {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  font-family: var(--font-mono);
+  font-size: var(--inplace-font-size);
+  line-height: var(--inplace-line-height);
+  user-select: none;
+}
+
+.inplace-highlight {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: var(--inplace-highlight-pad);
+  box-sizing: border-box;
+  font-family: var(--font-mono);
+  font-size: var(--inplace-font-size);
+  line-height: var(--inplace-line-height);
+  scrollbar-width: none;
+}
+
+.inplace-highlight::-webkit-scrollbar {
+  display: none;
+}
+
+.inplace-highlight .inplace-code-row,
+.inplace-highlight .zv-line {
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+}
+
+.inplace-highlight .zv-lines {
+  width: max-content;
+  min-width: 100%;
+}
+
+.inplace-input {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: var(--inplace-input-pad);
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: transparent;
+  font-family: var(--font-mono);
+  font-size: var(--inplace-font-size);
+  line-height: var(--inplace-line-height);
+  tab-size: 4;
+  white-space: pre;
+  overflow: auto;
+  box-sizing: border-box;
+  scrollbar-color: var(--shell-scrollbar) transparent;
+  scrollbar-width: thin;
+  user-select: text;
+}
+
+.inplace-input::selection {
+  background: color-mix(in srgb, var(--inplace-selection) 55%, transparent);
+  color: transparent;
+}
+
+.inplace-surface:not(.is-inspecting) .inplace-highlight {
+  pointer-events: none;
+}
+
+.inplace-surface.is-inspecting .inplace-input {
+  pointer-events: none;
+}
+
+.inplace-passthrough {
+  pointer-events: none;
+}
+
+.inplace-surface.is-inspecting .inplace-passthrough {
+  pointer-events: auto;
+}
+
+.inplace-surface.zv-editor {
+  padding: 0;
+  overflow: hidden;
+}
+
+.inplace-zed .inplace-input {
+  scrollbar-width: none;
+}
+
+.inplace-zed .inplace-input::-webkit-scrollbar {
+  display: none;
+}
+
+.inplace-surface .zv-scrollbar {
+  z-index: 5;
 }
 
 .preview-stage-zed {
@@ -2979,7 +3105,7 @@ input[type='search']::-webkit-search-results-decoration {
   display: none;
 }
 
-.zed-window.is-compact .zv-editor {
+.zed-window.is-compact .zv-editor.zv-editor-readonly {
   padding-top: 6px;
   font-size: 9.5px;
   line-height: 15.8px;
