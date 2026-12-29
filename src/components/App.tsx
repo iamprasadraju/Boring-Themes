@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MonitorSmartphone, Share2 } from 'lucide-react';
+import { Share2 } from 'lucide-react';
 import { groupForToken, type SidebarPanel } from '../core/groups';
 import type { LibraryItem } from '../core/library';
 import {
@@ -17,6 +17,7 @@ import { ColorPopover } from './ColorPopover';
 import { ImportDialog, MappingDialog, SaveDialog, type ImportTab } from './Dialogs';
 import { ExportModal } from './ExportModal';
 import { InstallPage } from './InstallPage';
+import { MobileNotice } from './MobileNotice';
 import { PreviewPane, type PreviewMode } from './RightPane/PreviewPane';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -347,18 +348,7 @@ export function App() {
 
   return (
     <>
-      <div className="mobile-notice">
-        <div className="mobile-notice-card">
-          <div className="mobile-notice-icon">
-            <MonitorSmartphone size={26} />
-          </div>
-          <h1>Theme Builder is Desktop-only</h1>
-          <p>
-            Open boring-themes on a larger screen (768px or wider) to customize and preview your
-            theme across Helix, Zed, and Vim.
-          </p>
-        </div>
-      </div>
+      <MobileNotice />
 
       <div className="builder">
         <nav className="site-nav" aria-label="Site header">
