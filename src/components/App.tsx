@@ -9,6 +9,7 @@ import {
   type ThemeDocument,
   type TokenValue,
 } from '../core/schema';
+import { generateRandomTheme } from '../core/randomTheme';
 import { encodeThemeToHash } from '../core/urlState';
 import { SAMPLES, type SampleId } from '../samples/codeSamples';
 import { sampleSource } from '../samples/tokenize';
@@ -187,6 +188,15 @@ export function App() {
     },
     [store],
   );
+
+  const handleRandomTheme = useCallback(() => {
+    const theme = generateRandomTheme();
+    store.randomizeTheme(theme);
+    setPicker(null);
+    setActiveScope('all');
+    setOnlyOverrides(false);
+    notify(`Generated ${theme.name} (${theme.appearance})`);
+  }, [store, notify]);
 
   const handleImport = useCallback(
     (doc: ThemeDocument) => {
@@ -428,6 +438,7 @@ export function App() {
           onRedo={store.redo}
           onLoadPreset={handleLoadPreset}
           onLoadLibraryItem={handleLoadLibraryItem}
+          onRandomTheme={handleRandomTheme}
           onResetChanges={handleResetChanges}
           onOpenSave={() => setSaveOpen(true)}
           onOpenExport={() => setExportOpen(true)}

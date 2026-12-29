@@ -14,8 +14,20 @@ import { generateHelixToml } from '../generators/helix';
 import { generateVimColorscheme } from '../generators/vim';
 import { generateZedJson } from '../generators/zed';
 import { PRESETS, PRESET_GRAPHITE, PRESET_PAPER } from '../presets';
+import { generateRandomTheme } from '../randomTheme';
 import { decodeThemeFromHash, encodeThemeToHash } from '../urlState';
 import type { CanonicalTheme } from '../schema';
+
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 describe('color engine', () => {
   it('parses 3, 4, 6, and 8 digit hex strings', () => {
@@ -179,5 +191,83 @@ describe('url state round-trip', () => {
     expect(hash.startsWith('#t=')).toBe(true);
     const decoded = decodeThemeFromHash(hash);
     expect(decoded).toEqual(doc);
+  });
+});
+
+describe('random theme generator', () => {
+  it('produces complete, valid themes for both appearances', () => {
+    const appearances = new Set<string>();
+    for (let seed = 1; seed <= 32; seed++) {
+      const theme = generateRandomTheme(seeded(seed));
+      appearances.add(theme.appearance);
+      expect(theme.family).toBe('Random');
+      expect(theme.overrides).toEqual({});
+      expect(theme.name.length).toBeGreaterThan(0);
+      expect(theme.id.startsWith('random-')).toBe(true);
+      expect(theme.id.endsWith(`-${theme.appearance}-${theme.id.split('-').at(-1)}`)).toBe(true);
+
+      for (const def of TOKEN_CATALOG) {
+        const token = theme.tokens[def.id];
+        expect(token, `${theme.id} missing ${def.id}`).toBeDefined();
+        expect(parseHex(token.color), `${theme.id} invalid ${def.id}`).not.toBeNull();
+        if (token.bg) {
+          expect(parseHex(token.bg), `${theme.id} invalid ${def.id} bg`).not.toBeNull();
+        }
+      }
+
+      const ratio = contrastRatio(
+        theme.tokens['fg.primary'].color,
+        theme.tokens['bg.base'].color,
+      );
+      expect(ratio, `${theme.id} primary contrast`).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(appearances.has('dark')).toBe(true);
+    expect(appearances.has('light')).toBe(true);
+  });
+
+  it('keeps syntax, status, and UI accent colors readable', () => {
+    const readableTokens = [
+      'fg.accent',
+      'status.error',
+      'status.warning',
+      'status.info',
+      'status.hint',
+      'status.success',
+      'diff.added',
+      'diff.modified',
+      'diff.deleted',
+      'syntax.keyword',
+      'syntax.function',
+      'syntax.type',
+      'syntax.string',
+      'syntax.number',
+      'markup.heading',
+      'markup.raw',
+    ];
+
+    for (let seed = 1; seed <= 32; seed++) {
+      const theme = generateRandomTheme(seeded(seed));
+      const base = theme.tokens['bg.base'].color;
+      for (const id of readableTokens) {
+        const ratio = contrastRatio(theme.tokens[id].color, base);
+        expect(ratio, `${theme.id} ${id} contrast`).toBeGreaterThanOrEqual(4.0);
+      }
+
+      const commentRatio = contrastRatio(theme.tokens['syntax.comment'].color, base);
+      expect(commentRatio, `${theme.id} comment contrast`).toBeGreaterThanOrEqual(3.5);
+
+      for (const id of ['mode.normal', 'mode.insert', 'mode.select', 'cursor.primary']) {
+        const token = theme.tokens[id];
+        const ratio = contrastRatio(token.color, token.bg ?? base);
+        expect(ratio, `${theme.id} ${id} badge contrast`).toBeGreaterThanOrEqual(4.0);
+      }
+    }
+  });
+
+  it('varies palettes and names between random draws', () => {
+    const themes = Array.from({ length: 12 }, (_, i) => generateRandomTheme(seeded(i + 1)));
+    expect(new Set(themes.map((t) => t.tokens['bg.base'].color)).size).toBeGreaterThan(6);
+    expect(new Set(themes.map((t) => t.name)).size).toBeGreaterThan(6);
+    expect(new Set(themes.map((t) => t.id)).size).toBe(themes.length);
   });
 });

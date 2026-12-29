@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   Code2,
+  Dices,
   Link2,
   Moon,
   Redo2,
@@ -52,6 +53,7 @@ interface TopBarProps {
   onRedo: () => void;
   onLoadPreset: (preset: CanonicalTheme) => void;
   onLoadLibraryItem: (item: LibraryItem) => void;
+  onRandomTheme: () => void;
   onResetChanges: () => void;
   onOpenSave: () => void;
   onOpenExport: () => void;
@@ -109,6 +111,7 @@ export function TopBar({
   onRedo,
   onLoadPreset,
   onLoadLibraryItem,
+  onRandomTheme,
   onResetChanges,
   onOpenSave,
   onOpenExport,
@@ -288,6 +291,19 @@ export function TopBar({
             <ChevronDown size={14} className="theme-chevron" />
           </button>
         )}
+        <button
+          type="button"
+          className="random-theme-btn"
+          title="Generate a random theme"
+          aria-label="Generate a random theme"
+          onClick={() => {
+            closeAllMenus();
+            onRandomTheme();
+          }}
+        >
+          <Dices size={14} aria-hidden="true" />
+          <span>Random</span>
+        </button>
       </div>
 
       <div className="header-right">

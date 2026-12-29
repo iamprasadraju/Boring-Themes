@@ -46,6 +46,7 @@ type Action =
     }
   | { type: 'LOAD_PRESET'; preset: CanonicalTheme }
   | { type: 'LOAD_THEME'; doc: ThemeDocument; origin: ThemeOrigin; remember?: boolean }
+  | { type: 'RANDOMIZE_THEME'; theme: CanonicalTheme }
   | { type: 'SAVE_THEME'; family: string; name: string; appearance: Appearance }
   | { type: 'RESET_CHANGES' }
   | { type: 'CREATE_PAIRED_VARIANT' }
@@ -180,6 +181,10 @@ function reducer(state: StoreState, action: Action): StoreState {
         past: [],
         future: [],
       };
+    }
+
+    case 'RANDOMIZE_THEME': {
+      return pushHistory(state, { active: cloneTheme(action.theme), paired: null });
     }
 
     case 'SAVE_THEME': {
@@ -407,6 +412,9 @@ export function useThemeStore() {
   const importTheme = useCallback((doc: ThemeDocument) => {
     dispatch({ type: 'LOAD_THEME', doc, origin: 'custom', remember: true });
   }, []);
+  const randomizeTheme = useCallback((theme: CanonicalTheme) => {
+    dispatch({ type: 'RANDOMIZE_THEME', theme });
+  }, []);
   const saveTheme = useCallback((family: string, name: string, appearance: Appearance) => {
     dispatch({ type: 'SAVE_THEME', family, name, appearance });
   }, []);
@@ -440,6 +448,7 @@ export function useThemeStore() {
     loadPreset,
     loadTheme,
     importTheme,
+    randomizeTheme,
     saveTheme,
     resetChanges,
     createPaired,
